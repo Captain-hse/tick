@@ -118,6 +118,8 @@ export class HudController {
   private readonly btnNavLast: HTMLButtonElement;
   private readonly btnUndo: HTMLButtonElement;
   private readonly btnHint: HTMLButtonElement;
+  private readonly btnMobileHistory: HTMLButtonElement;
+  private readonly mobileHistoryLabel: HTMLSpanElement;
 
   // Welcome overlay elements
   private readonly welcomeOverlay: HTMLElement;
@@ -174,9 +176,9 @@ export class HudController {
           <span class="hud-thinking-dot" data-ref="thinkingDot" aria-hidden="true"></span>
         </div>
         <div class="hud-toolbar">
-          <button type="button" class="hud-btn is-primary" data-ref="btnNewGame" title="Начать новую партию">
+          <button type="button" class="hud-btn is-primary hud-btn-newgame" data-ref="btnNewGame" title="Начать новую партию" aria-label="Новая игра">
             <span class="hud-btn-icon" aria-hidden="true">+</span>
-            <span>Новая игра</span>
+            <span class="hud-btn-label-desktop">Новая игра</span>
           </button>
           <button
             type="button"
@@ -186,6 +188,7 @@ export class HudController {
             aria-expanded="false"
             aria-controls="hud-settings-popover"
             title="Настройки"
+            aria-label="Настройки"
           >
             <span class="hud-btn-icon" aria-hidden="true">⚙</span>
             <span class="hud-btn-label-desktop">Настройки</span>
@@ -273,21 +276,38 @@ export class HudController {
             <span data-ref="historyBannerText">Просмотр истории</span>
             <button type="button" data-ref="btnReturnLive">Вернуться к партии</button>
           </div>
-          <div class="hud-swap-bar" data-ref="swapBar">
-            <button type="button" class="hud-btn is-accent" data-ref="btnSwap">Поменяться (Swap)</button>
+          <div class="hud-history-drawer" data-ref="historyDrawer">
+            <div class="hud-moves" data-ref="movesList" role="list">
+              <div class="hud-moves-empty">Сделайте первый ход на мраморной доске</div>
+            </div>
+            <div class="hud-nav" aria-label="Навигация по истории">
+              <button type="button" class="hud-btn" data-ref="btnNavFirst" title="В начало">|&lt;</button>
+              <button type="button" class="hud-btn" data-ref="btnNavPrev" title="Предыдущий ход">&lt;</button>
+              <button type="button" class="hud-btn" data-ref="btnNavNext" title="Следующий ход">&gt;</button>
+              <button type="button" class="hud-btn" data-ref="btnNavLast" title="К последнему ходу">&gt;|</button>
+            </div>
           </div>
-          <div class="hud-moves" data-ref="movesList" role="list">
-            <div class="hud-moves-empty">Сделайте первый ход на мраморной доске</div>
-          </div>
-          <div class="hud-nav" aria-label="Навигация по истории">
-            <button type="button" class="hud-btn" data-ref="btnNavFirst" title="В начало">|&lt;</button>
-            <button type="button" class="hud-btn" data-ref="btnNavPrev" title="Предыдущий ход">&lt;</button>
-            <button type="button" class="hud-btn" data-ref="btnNavNext" title="Следующий ход">&gt;</button>
-            <button type="button" class="hud-btn" data-ref="btnNavLast" title="К последнему ходу">&gt;|</button>
-          </div>
-          <div class="hud-actions">
-            <button type="button" class="hud-btn" data-ref="btnUndo">Отмена</button>
-            <button type="button" class="hud-btn" data-ref="btnHint">Подсказка</button>
+          <div class="hud-dock-row">
+            <div class="hud-swap-bar" data-ref="swapBar">
+              <button type="button" class="hud-btn is-accent" data-ref="btnSwap">
+                <span class="hud-swap-label-desktop">Поменяться (Swap)</span>
+                <span class="hud-swap-label-mobile">Swap</span>
+              </button>
+            </div>
+            <div class="hud-actions">
+              <button type="button" class="hud-btn" data-ref="btnUndo">Отмена</button>
+              <button type="button" class="hud-btn" data-ref="btnHint">Подсказка</button>
+            </div>
+            <button
+              type="button"
+              class="hud-btn hud-dock-history-btn"
+              data-ref="btnMobileHistory"
+              aria-expanded="false"
+              aria-label="Показать или скрыть историю ходов"
+            >
+              <span data-ref="mobileHistoryLabel">Ходы (0)</span>
+              <span class="hud-dock-chevron" aria-hidden="true">▴</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -409,6 +429,8 @@ export class HudController {
     this.btnNavLast = ref('btnNavLast');
     this.btnUndo = ref('btnUndo');
     this.btnHint = ref('btnHint');
+    this.btnMobileHistory = ref('btnMobileHistory');
+    this.mobileHistoryLabel = ref('mobileHistoryLabel');
 
     this.welcomeOverlay = ref('welcomeOverlay');
     this.welcomeModeButtons = Array.from(
@@ -461,7 +483,9 @@ export class HudController {
     // Eval bar
     this.evalWrap.classList.toggle('is-hidden', !state.showEval);
     const pctX = evalScoreToPercent(state.evalScore, snapshot.winner);
-    this.evalFillX.style.height = `${pctX.toFixed(1)}%`;
+    const pctStr = `${pctX.toFixed(1)}%`;
+    this.evalWrap.style.setProperty('--eval-pct', pctStr);
+    this.evalFillX.style.setProperty('--eval-pct', pctStr);
     this.evalTopLabel.textContent = formatEvalLabel(
       state.evalScore,
       snapshot.winner,
@@ -503,6 +527,7 @@ export class HudController {
     this.btnUndo.disabled = !state.canUndo;
     this.btnHint.disabled = !state.canHint || state.isHintLoading;
     this.btnHint.textContent = state.isHintLoading ? 'Поиск…' : 'Подсказка';
+    this.mobileHistoryLabel.textContent = `Ходы (${totalPlies})`;
   }
 
   public setWelcomeVisible(visible: boolean): void {
@@ -695,6 +720,8 @@ export class HudController {
   private applyCollapseState(): void {
     this.sidePanel.classList.toggle('is-collapsed', this.panelCollapsed);
     this.btnCollapse.textContent = this.panelCollapsed ? '▴' : '▾';
+    this.btnMobileHistory.setAttribute('aria-expanded', String(!this.panelCollapsed));
+    this.btnMobileHistory.classList.toggle('is-active', !this.panelCollapsed);
   }
 
   private notifyUi(): void {
@@ -768,6 +795,12 @@ export class HudController {
     });
 
     this.btnCollapse.addEventListener('click', () => {
+      this.notifyUi();
+      this.panelCollapsed = !this.panelCollapsed;
+      this.applyCollapseState();
+    });
+
+    this.btnMobileHistory.addEventListener('click', () => {
       this.notifyUi();
       this.panelCollapsed = !this.panelCollapsed;
       this.applyCollapseState();

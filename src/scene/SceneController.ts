@@ -84,6 +84,15 @@ const PRESET_3D_TARGET = new THREE.Vector3(0, 0, 0.1);
 const PRESET_TOP_POS = new THREE.Vector3(0, 19.8, 0.85);
 const PRESET_TOP_TARGET = new THREE.Vector3(0, 0, 0);
 
+const PRESET_3D_BASE_DISTANCE = PRESET_3D_POS.distanceTo(PRESET_3D_TARGET);
+const BASE_MAX_DISTANCE = 30.0;
+const BASE_FOG_NEAR = 28;
+const BASE_FOG_FAR = 62;
+const PORTRAIT_FIT_BOARD_SPAN = 10.2;
+const PORTRAIT_HORIZONTAL_MARGIN = 0.14;
+const PORTRAIT_FRONT_DEPTH_PAD = 1.8;
+const MAX_PORTRAIT_DISTANCE_SCALE = 2.2;
+
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -174,6 +183,10 @@ export class SceneController {
   private idleShowcaseTime = 0;
   private introAnimation: IntroAnimation | null = null;
   private cameraTransition: CameraTransition | null = null;
+  private currentPreset: CameraPreset = '3d';
+  private lastAspectScale = 1;
+  private isControlsDragging = false;
+  private readonly introEndPos = new THREE.Vector3();
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
@@ -204,6 +217,7 @@ export class SceneController {
   private readonly onPointerLeaveBound: () => void;
   private readonly onWindowResizeBound: () => void;
   private readonly onControlsStartBound: () => void;
+  private readonly onControlsEndBound: () => void;
 
   constructor(container: HTMLElement, callbacks: SceneCallbacks) {
     this.container = container;
@@ -249,8 +263,12 @@ export class SceneController {
     pmrem.dispose();
 
     // 4. Camera & OrbitControls (start at 45° intro angle so frame 0 never flashes final view)
-    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    this.camera.position.copy(INTRO_START_POS);
+    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 160);
+    const initialScale = this.getAspectDistanceScale(width / height);
+    this.lastAspectScale = initialScale;
+    this.camera.position.copy(
+      this.getScaledPosition(INTRO_START_POS, INTRO_START_TARGET, initialScale),
+    );
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.copy(INTRO_START_TARGET);
@@ -258,15 +276,21 @@ export class SceneController {
     this.controls.dampingFactor = 0.075;
     this.controls.enablePan = false;
     this.controls.minDistance = 7.5;
-    this.controls.maxDistance = 30.0;
+    this.controls.maxDistance = BASE_MAX_DISTANCE * initialScale;
     this.controls.minPolarAngle = 0.04;
     this.controls.maxPolarAngle = Math.PI * 0.43; // Cannot go under board
+    this.applyAspectCameraLimits(initialScale);
     this.controls.update();
 
     this.onControlsStartBound = () => {
+      this.isControlsDragging = true;
       this.cameraTransition = null;
     };
+    this.onControlsEndBound = () => {
+      this.isControlsDragging = false;
+    };
     this.controls.addEventListener('start', this.onControlsStartBound);
+    this.controls.addEventListener('end', this.onControlsEndBound);
 
     // 5. Studio 3-point Lighting (crisp raking key light + controlled fill for strong shadow definition)
     const hemiLight = new THREE.HemisphereLight(0xfffcf5, 0x9b9286, 0.28);
@@ -472,7 +496,7 @@ export class SceneController {
       this.idleShowcase = true;
       this.idleShowcaseTime = 0;
       this.controls.enabled = false;
-      this.camera.position.copy(INTRO_START_POS);
+      this.camera.position.copy(this.getScaledPosition(INTRO_START_POS, INTRO_START_TARGET));
       this.controls.target.copy(INTRO_START_TARGET);
       this.camera.lookAt(INTRO_START_TARGET);
       this.renderer.domElement.style.cursor = 'default';
@@ -493,7 +517,9 @@ export class SceneController {
     this.cancelIntro(false);
     this.cameraTransition = null;
 
-    const startPos = fromIdle ? this.camera.position.clone() : INTRO_START_POS.clone();
+    const startPos = fromIdle
+      ? this.camera.position.clone()
+      : this.getScaledPosition(INTRO_START_POS, INTRO_START_TARGET);
     const startTarget = fromIdle ? this.controls.target.clone() : INTRO_START_TARGET.clone();
 
     this.camera.position.copy(startPos);
@@ -527,12 +553,14 @@ export class SceneController {
   public setCameraPreset(preset: CameraPreset): void {
     if (this.disposed) return;
 
+    this.currentPreset = preset;
     this.idleShowcase = false;
     this.cancelIntro(true);
     this.controls.enabled = true;
 
-    const endPos = preset === 'top' ? PRESET_TOP_POS.clone() : PRESET_3D_POS.clone();
     const endTarget = preset === 'top' ? PRESET_TOP_TARGET.clone() : PRESET_3D_TARGET.clone();
+    const baseEndPos = preset === 'top' ? PRESET_TOP_POS : PRESET_3D_POS;
+    const endPos = this.getScaledPosition(baseEndPos, endTarget);
 
     this.cameraTransition = {
       startPos: this.camera.position.clone(),
@@ -644,11 +672,12 @@ export class SceneController {
     center.divideScalar(winningLine.length);
 
     const endTarget = new THREE.Vector3(center.x * 0.72, 0.12, center.z * 0.72);
-    const endPos = new THREE.Vector3(
+    const baseEndPos = new THREE.Vector3(
       center.x * 0.58 + (center.x >= 0 ? -1.4 : 1.4),
       9.2,
       center.z * 0.58 + 8.8,
     );
+    const endPos = this.getScaledPosition(baseEndPos, endTarget);
 
     this.cameraTransition = {
       startPos: this.camera.position.clone(),
@@ -690,6 +719,7 @@ export class SceneController {
     canvas.removeEventListener('pointerleave', this.onPointerLeaveBound);
 
     this.controls.removeEventListener('start', this.onControlsStartBound);
+    this.controls.removeEventListener('end', this.onControlsEndBound);
     this.controls.dispose();
 
     this.vfx.dispose();
@@ -774,16 +804,80 @@ export class SceneController {
     }
   }
 
+  private getAspectDistanceScale(aspect = this.camera.aspect): number {
+    if (!Number.isFinite(aspect) || aspect >= 1.0) {
+      return 1.0;
+    }
+
+    const safeAspect = Math.max(aspect, 0.35);
+    const tanHalfVFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const tanHalfHFov = tanHalfVFov * safeAspect;
+    const targetHalfWidth = (PORTRAIT_FIT_BOARD_SPAN * 0.5) / (1 - PORTRAIT_HORIZONTAL_MARGIN);
+    const requiredDistance = targetHalfWidth / tanHalfHFov + PORTRAIT_FRONT_DEPTH_PAD;
+    const rawScale = Math.max(1.0, requiredDistance / PRESET_3D_BASE_DISTANCE);
+
+    // Smoothly blend from 1.0 as aspect drops below 1.0 so there is no step at square viewports
+    const blend = THREE.MathUtils.smoothstep(1.0 - safeAspect, 0, 0.12);
+    const scaled = THREE.MathUtils.lerp(1.0, rawScale, blend);
+    return THREE.MathUtils.clamp(scaled, 1.0, MAX_PORTRAIT_DISTANCE_SCALE);
+  }
+
+  private getScaledPosition(
+    basePos: THREE.Vector3,
+    target: THREE.Vector3,
+    scale = this.getAspectDistanceScale(),
+    out = new THREE.Vector3(),
+  ): THREE.Vector3 {
+    return out.copy(basePos).sub(target).multiplyScalar(scale).add(target);
+  }
+
+  private applyAspectCameraLimits(scale: number): void {
+    this.controls.maxDistance = BASE_MAX_DISTANCE * scale;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = BASE_FOG_NEAR * scale;
+      this.scene.fog.far = BASE_FOG_FAR * scale;
+    }
+  }
+
   private handleResize(): void {
     if (this.disposed) return;
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
+    const nextAspect = width / height;
 
-    this.camera.aspect = width / height;
+    this.camera.aspect = nextAspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     if (this.composer) {
       this.composer.setSize(width, height);
+    }
+
+    const prevScale = this.lastAspectScale;
+    const nextScale = this.getAspectDistanceScale(nextAspect);
+    this.lastAspectScale = nextScale;
+    this.applyAspectCameraLimits(nextScale);
+
+    if (
+      Math.abs(nextScale - prevScale) > 0.01 &&
+      !this.isControlsDragging &&
+      this.activePointerId === null &&
+      !this.idleShowcase &&
+      !this.introAnimation &&
+      !this.victoryActive
+    ) {
+      const endTarget =
+        this.currentPreset === 'top' ? PRESET_TOP_TARGET.clone() : PRESET_3D_TARGET.clone();
+      const baseEndPos = this.currentPreset === 'top' ? PRESET_TOP_POS : PRESET_3D_POS;
+      const endPos = this.getScaledPosition(baseEndPos, endTarget, nextScale);
+
+      this.cameraTransition = {
+        startPos: this.camera.position.clone(),
+        endPos,
+        startTarget: this.controls.target.clone(),
+        endTarget,
+        elapsed: 0,
+        duration: 0.35,
+      };
     }
   }
 
@@ -951,8 +1045,14 @@ export class SceneController {
         const glideElapsed = intro.elapsed - intro.holdDuration;
         const t = Math.min(glideElapsed / intro.glideDuration, 1);
         const eased = easeInOutCubic(t);
+        const targetEndPos = this.getScaledPosition(
+          PRESET_3D_POS,
+          PRESET_3D_TARGET,
+          this.getAspectDistanceScale(),
+          this.introEndPos,
+        );
 
-        this.camera.position.lerpVectors(intro.startPos, PRESET_3D_POS, eased);
+        this.camera.position.lerpVectors(intro.startPos, targetEndPos, eased);
         this.controls.target.lerpVectors(intro.startTarget, PRESET_3D_TARGET, eased);
         this.camera.lookAt(this.controls.target);
 
@@ -964,7 +1064,8 @@ export class SceneController {
         if (t >= 1) {
           const onComplete = intro.onComplete;
           this.introAnimation = null;
-          this.camera.position.copy(PRESET_3D_POS);
+          this.currentPreset = '3d';
+          this.camera.position.copy(targetEndPos);
           this.controls.target.copy(PRESET_3D_TARGET);
           this.controls.enabled = true;
           this.controls.update();
@@ -979,11 +1080,13 @@ export class SceneController {
       const yOffset =
         Math.sin(this.idleShowcaseTime * IDLE_SHOWCASE_BREATHE_SPEED) *
         IDLE_SHOWCASE_BREATHE_AMPLITUDE;
+      const scale = this.getAspectDistanceScale();
+      const scaledRadius = IDLE_SHOWCASE_RADIUS * scale;
 
       this.camera.position.set(
-        Math.sin(angle) * IDLE_SHOWCASE_RADIUS,
-        INTRO_START_POS.y + yOffset,
-        Math.cos(angle) * IDLE_SHOWCASE_RADIUS,
+        Math.sin(angle) * scaledRadius,
+        INTRO_START_POS.y * scale + yOffset,
+        Math.cos(angle) * scaledRadius,
       );
       this.controls.target.copy(INTRO_START_TARGET);
       this.camera.lookAt(INTRO_START_TARGET);
