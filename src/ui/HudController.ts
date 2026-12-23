@@ -1,3 +1,4 @@
+import type { PuzzleDef, PuzzleDifficulty } from '../game/puzzles';
 import type {
   CameraPreset,
   Difficulty,
@@ -9,8 +10,40 @@ import type {
   QualityPreset,
 } from '../types';
 
+export type ActiveMode = 'game' | 'puzzle';
+export type PuzzleSubMode = 'training' | 'random';
+export type RandomDifficultyFilter = PuzzleDifficulty | 'any';
+export type PuzzleStep = 1 | 2 | 'solved';
+
+export interface RandomPuzzleStats {
+  solved: number;
+  streak: number;
+  bestStreak: number;
+}
+
+export interface PuzzleFeedback {
+  type: 'neutral' | 'error' | 'success';
+  text: string;
+}
+
+export interface PuzzleHudInfo {
+  subMode: PuzzleSubMode;
+  puzzles: readonly PuzzleDef[];
+  currentIndex: number;
+  currentRandomPuzzle: PuzzleDef | null;
+  randomSequenceNumber: number;
+  randomDifficulty: RandomDifficultyFilter;
+  randomStats: RandomPuzzleStats;
+  step: PuzzleStep;
+  solvedIds: ReadonlySet<string>;
+  feedback: PuzzleFeedback | null;
+  isLocked: boolean;
+}
+
 export interface HudState {
   snapshot: GameSnapshot;
+  activeMode: ActiveMode;
+  puzzle: PuzzleHudInfo;
   isAiThinking: boolean;
   isHintLoading: boolean;
   evalScore: number;
@@ -28,6 +61,16 @@ export interface HudState {
 
 export interface HudCallbacks {
   onWelcomePlay: (mode: GameMode) => void;
+  onWelcomePuzzles: () => void;
+  onEnterPuzzles: () => void;
+  onExitPuzzles: () => void;
+  onSetPuzzleSubMode: (subMode: PuzzleSubMode) => void;
+  onSetRandomDifficulty: (difficulty: RandomDifficultyFilter) => void;
+  onNewRandomPuzzle: () => void;
+  onSelectPuzzle: (index: number) => void;
+  onResetPuzzle: () => void;
+  onPrevPuzzle: () => void;
+  onNextPuzzle: () => void;
   onNewGame: (config: GameConfig) => void;
   onToggleCamera: () => void;
   onToggleThreats: () => void;
@@ -94,6 +137,8 @@ export class HudController {
   private readonly toggleThreats: HTMLInputElement;
   private readonly toggleEval: HTMLInputElement;
   private readonly toggleSound: HTMLInputElement;
+  private readonly btnSettingsPuzzles: HTMLButtonElement;
+  private readonly settingsPuzzlesBadge: HTMLSpanElement;
   private readonly btnClean: HTMLButtonElement;
 
   // Eval bar elements
@@ -121,10 +166,36 @@ export class HudController {
   private readonly btnMobileHistory: HTMLButtonElement;
   private readonly mobileHistoryLabel: HTMLSpanElement;
 
+  // Puzzle panel elements
+  private readonly puzzleTabTraining: HTMLButtonElement;
+  private readonly puzzleTabRandom: HTMLButtonElement;
+  private readonly puzzleTitle: HTMLSpanElement;
+  private readonly puzzleDifficulty: HTMLSpanElement;
+  private readonly puzzleSolvedCounter: HTMLSpanElement;
+  private readonly puzzleSubtitle: HTMLParagraphElement;
+  private readonly puzzleFeedbackBanner: HTMLDivElement;
+  private readonly randomStatsSolved: HTMLSpanElement;
+  private readonly randomStatsStreak: HTMLSpanElement;
+  private readonly randomDiffButtons: HTMLButtonElement[];
+  private readonly btnPuzzlePrev: HTMLButtonElement;
+  private readonly puzzleSwitcherLabel: HTMLSpanElement;
+  private readonly btnPuzzleNextNav: HTMLButtonElement;
+  private readonly puzzleList: HTMLDivElement;
+  private readonly btnPuzzleExit: HTMLButtonElement;
+  private readonly btnPuzzleReset: HTMLButtonElement;
+  private readonly btnPuzzleHint: HTMLButtonElement;
+  private readonly btnPuzzleNext: HTMLButtonElement;
+  private readonly puzzleNextLabelDesktop: HTMLSpanElement;
+  private readonly puzzleNextLabelMobile: HTMLSpanElement;
+  private readonly btnMobilePuzzles: HTMLButtonElement;
+  private readonly mobilePuzzlesLabel: HTMLSpanElement;
+
   // Welcome overlay elements
   private readonly welcomeOverlay: HTMLElement;
   private readonly welcomeModeButtons: HTMLButtonElement[];
   private readonly btnWelcomePlay: HTMLButtonElement;
+  private readonly btnWelcomePuzzles: HTMLButtonElement;
+  private readonly welcomePuzzlesBadge: HTMLSpanElement;
   private readonly btnWelcomeConfig: HTMLButtonElement;
 
   // Modal elements
@@ -147,6 +218,7 @@ export class HudController {
   };
   private lastState: HudState | null = null;
   private lastMovesSignature = '';
+  private lastPuzzleListSignature = '';
   private welcomeVisible = true;
   private welcomeMode: GameMode = 'ai';
   private modalOpen = false;
@@ -245,6 +317,16 @@ export class HudController {
         <div class="hud-settings-divider"></div>
 
         <div class="hud-settings-section">
+          <span class="hud-settings-label">Тренировка</span>
+          <button type="button" class="hud-btn hud-settings-puzzle-btn" data-ref="btnSettingsPuzzles">
+            <span>Задачи · Мат в 2</span>
+            <span class="hud-puzzle-badge" data-ref="settingsPuzzlesBadge">0/8</span>
+          </button>
+        </div>
+
+        <div class="hud-settings-divider"></div>
+
+        <div class="hud-settings-section">
           <span class="hud-settings-label">Режим просмотра</span>
           <button type="button" class="hud-btn hud-settings-clean-btn" data-ref="btnClean">Чистый вид</button>
         </div>
@@ -309,6 +391,84 @@ export class HudController {
               <span class="hud-dock-chevron" aria-hidden="true">▴</span>
             </button>
           </div>
+
+          <div class="hud-puzzle-drawer" data-ref="puzzleDrawer">
+            <div class="hud-puzzle-tabs-wrap">
+              <div class="hud-segmented hud-puzzle-tabs" role="tablist" aria-label="Режим задач">
+                <button type="button" class="hud-seg-btn is-selected" data-ref="puzzleTabTraining" data-puzzle-tab="training" role="tab" aria-selected="true">Обучение (0/9)</button>
+                <button type="button" class="hud-seg-btn" data-ref="puzzleTabRandom" data-puzzle-tab="random" role="tab" aria-selected="false">Случайные</button>
+              </div>
+            </div>
+
+            <div class="hud-puzzle-header">
+              <div class="hud-puzzle-meta-row">
+                <span class="hud-puzzle-diff" data-ref="puzzleDifficulty">Лёгкая</span>
+                <span class="hud-puzzle-solved-count" data-ref="puzzleSolvedCounter">Решено 0 / 9</span>
+              </div>
+              <span class="hud-puzzle-title" data-ref="puzzleTitle">Задача 1</span>
+              <p class="hud-puzzle-subtitle" data-ref="puzzleSubtitle">Найдите двойную угрозу за 2 хода</p>
+            </div>
+
+            <div class="hud-puzzle-feedback" data-ref="puzzleFeedbackBanner" role="status" aria-live="polite"></div>
+
+            <div class="hud-puzzle-random-section" data-ref="puzzleRandomSection">
+              <div class="hud-random-stats" aria-label="Статистика случайных задач">
+                <div class="hud-random-stat">
+                  <span class="hud-random-stat-label">Решено</span>
+                  <span class="hud-random-stat-value" data-ref="randomStatsSolved">0</span>
+                </div>
+                <div class="hud-random-stat">
+                  <span class="hud-random-stat-label">Серия</span>
+                  <span class="hud-random-stat-value is-streak" data-ref="randomStatsStreak">0</span>
+                </div>
+              </div>
+
+              <div class="hud-random-filter-wrap">
+                <span class="hud-random-filter-label">Сложность</span>
+                <div class="hud-random-filter" role="group" aria-label="Фильтр сложности">
+                  <button type="button" class="hud-filter-pill is-selected" data-random-diff="any">Все</button>
+                  <button type="button" class="hud-filter-pill" data-random-diff="Лёгкая">Лёгкая</button>
+                  <button type="button" class="hud-filter-pill" data-random-diff="Средняя">Средняя</button>
+                  <button type="button" class="hud-filter-pill" data-random-diff="Сложная">Сложная</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-puzzle-training-section" data-ref="puzzleTrainingSection">
+              <div class="hud-puzzle-switcher" aria-label="Переключение задач">
+                <button type="button" class="hud-btn hud-puzzle-nav-btn" data-ref="btnPuzzlePrev" title="Предыдущая задача" aria-label="Предыдущая задача">←</button>
+                <span class="hud-puzzle-switcher-label" data-ref="puzzleSwitcherLabel">Задача 1 / 9</span>
+                <button type="button" class="hud-btn hud-puzzle-nav-btn" data-ref="btnPuzzleNextNav" title="Следующая задача" aria-label="Следующая задача">→</button>
+              </div>
+
+              <div class="hud-puzzle-list" data-ref="puzzleList" role="list" aria-label="Список задач"></div>
+            </div>
+
+            <div class="hud-puzzle-exit-wrap">
+              <button type="button" class="hud-btn hud-puzzle-exit-btn" data-ref="btnPuzzleExit">Обычная игра</button>
+            </div>
+          </div>
+
+          <div class="hud-puzzle-dock">
+            <div class="hud-puzzle-actions">
+              <button type="button" class="hud-btn" data-ref="btnPuzzleReset">Заново</button>
+              <button type="button" class="hud-btn" data-ref="btnPuzzleHint">Подсказка</button>
+              <button type="button" class="hud-btn hud-puzzle-next-btn" data-ref="btnPuzzleNext">
+                <span class="hud-puzzle-next-label-desktop" data-ref="puzzleNextLabelDesktop">Следующая →</span>
+                <span class="hud-puzzle-next-label-mobile" data-ref="puzzleNextLabelMobile">След. →</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              class="hud-btn hud-dock-puzzles-btn"
+              data-ref="btnMobilePuzzles"
+              aria-expanded="false"
+              aria-label="Показать или скрыть список задач"
+            >
+              <span data-ref="mobilePuzzlesLabel">Задачи (1/9)</span>
+              <span class="hud-dock-chevron" aria-hidden="true">▴</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -324,6 +484,10 @@ export class HudController {
           </div>
           <div class="hud-welcome-actions">
             <button type="button" class="hud-welcome-play" data-ref="btnWelcomePlay">Играть</button>
+            <button type="button" class="hud-welcome-puzzles" data-ref="btnWelcomePuzzles">
+              <span class="hud-welcome-puzzles-label">Задачи · Мат в 2 хода</span>
+              <span class="hud-welcome-puzzles-badge" data-ref="welcomePuzzlesBadge">0/8</span>
+            </button>
             <button type="button" class="hud-welcome-config" data-ref="btnWelcomeConfig">Настроить партию</button>
           </div>
         </div>
@@ -407,6 +571,8 @@ export class HudController {
     this.toggleThreats = ref('toggleThreats');
     this.toggleEval = ref('toggleEval');
     this.toggleSound = ref('toggleSound');
+    this.btnSettingsPuzzles = ref('btnSettingsPuzzles');
+    this.settingsPuzzlesBadge = ref('settingsPuzzlesBadge');
     this.btnClean = ref('btnClean');
 
     this.evalWrap = ref('evalWrap');
@@ -432,11 +598,38 @@ export class HudController {
     this.btnMobileHistory = ref('btnMobileHistory');
     this.mobileHistoryLabel = ref('mobileHistoryLabel');
 
+    this.puzzleTabTraining = ref('puzzleTabTraining');
+    this.puzzleTabRandom = ref('puzzleTabRandom');
+    this.puzzleTitle = ref('puzzleTitle');
+    this.puzzleDifficulty = ref('puzzleDifficulty');
+    this.puzzleSolvedCounter = ref('puzzleSolvedCounter');
+    this.puzzleSubtitle = ref('puzzleSubtitle');
+    this.puzzleFeedbackBanner = ref('puzzleFeedbackBanner');
+    this.randomStatsSolved = ref('randomStatsSolved');
+    this.randomStatsStreak = ref('randomStatsStreak');
+    this.randomDiffButtons = Array.from(
+      this.hudRoot.querySelectorAll<HTMLButtonElement>('[data-random-diff]'),
+    );
+    this.btnPuzzlePrev = ref('btnPuzzlePrev');
+    this.puzzleSwitcherLabel = ref('puzzleSwitcherLabel');
+    this.btnPuzzleNextNav = ref('btnPuzzleNextNav');
+    this.puzzleList = ref('puzzleList');
+    this.btnPuzzleExit = ref('btnPuzzleExit');
+    this.btnPuzzleReset = ref('btnPuzzleReset');
+    this.btnPuzzleHint = ref('btnPuzzleHint');
+    this.btnPuzzleNext = ref('btnPuzzleNext');
+    this.puzzleNextLabelDesktop = ref('puzzleNextLabelDesktop');
+    this.puzzleNextLabelMobile = ref('puzzleNextLabelMobile');
+    this.btnMobilePuzzles = ref('btnMobilePuzzles');
+    this.mobilePuzzlesLabel = ref('mobilePuzzlesLabel');
+
     this.welcomeOverlay = ref('welcomeOverlay');
     this.welcomeModeButtons = Array.from(
       this.hudRoot.querySelectorAll<HTMLButtonElement>('[data-welcome-mode]'),
     );
     this.btnWelcomePlay = ref('btnWelcomePlay');
+    this.btnWelcomePuzzles = ref('btnWelcomePuzzles');
+    this.welcomePuzzlesBadge = ref('welcomePuzzlesBadge');
     this.btnWelcomeConfig = ref('btnWelcomeConfig');
 
     this.modalBackdrop = ref('modalBackdrop');
@@ -457,13 +650,36 @@ export class HudController {
   public update(state: HudState): void {
     this.lastState = state;
     const { snapshot } = state;
+    const isPuzzleMode = state.activeMode === 'puzzle';
     const totalPlies = snapshot.moves.length;
-    const isHistoryView = snapshot.viewPly < totalPlies;
+    const isHistoryView = !isPuzzleMode && snapshot.viewPly < totalPlies;
 
-    // Clean View mode
+    // Mode & Clean View classes
+    this.hudRoot.classList.toggle('hud-puzzle-mode', isPuzzleMode);
+    this.hudRoot.classList.toggle(
+      'hud-puzzle-random',
+      isPuzzleMode && state.puzzle.subMode === 'random',
+    );
     this.hudRoot.classList.toggle('is-clean', state.cleanView);
     if (state.cleanView && this.settingsOpen) {
       this.closeSettings();
+    }
+
+    // Update puzzle badges on Welcome & Settings even in normal mode
+    const totalPuzzles = state.puzzle.puzzles.length;
+    const solvedCount = state.puzzle.solvedIds.size;
+    const randomSolved = state.puzzle.randomStats.solved;
+    const allTrainingDone = totalPuzzles > 0 && solvedCount >= totalPuzzles;
+
+    if (allTrainingDone) {
+      this.welcomePuzzlesBadge.textContent =
+        randomSolved > 0 ? `${solvedCount}/${totalPuzzles} · Случ: ${randomSolved}` : `${solvedCount}/${totalPuzzles} · Случайные`;
+      this.settingsPuzzlesBadge.textContent =
+        randomSolved > 0 ? `${solvedCount}/${totalPuzzles} · ${randomSolved}` : `${solvedCount}/${totalPuzzles}`;
+    } else {
+      this.welcomePuzzlesBadge.textContent =
+        solvedCount > 0 ? `Обучение ${solvedCount}/${totalPuzzles}` : `0/${totalPuzzles}`;
+      this.settingsPuzzlesBadge.textContent = `${solvedCount}/${totalPuzzles}`;
     }
 
     // Top bar status
@@ -480,8 +696,8 @@ export class HudController {
     this.toggleEval.checked = state.showEval;
     this.toggleSound.checked = !state.muted;
 
-    // Eval bar
-    this.evalWrap.classList.toggle('is-hidden', !state.showEval);
+    // Eval bar (always hidden in puzzle mode)
+    this.evalWrap.classList.toggle('is-hidden', isPuzzleMode || !state.showEval);
     const pctX = evalScoreToPercent(state.evalScore, snapshot.winner);
     const pctStr = `${pctX.toFixed(1)}%`;
     this.evalWrap.style.setProperty('--eval-pct', pctStr);
@@ -492,6 +708,11 @@ export class HudController {
       state.isForcedWin,
     );
     this.evalBottomLabel.textContent = snapshot.winner === 'O' ? 'O' : 'X';
+
+    if (isPuzzleMode) {
+      this.updatePuzzleUi(state);
+      return;
+    }
 
     // Side panel meta
     if (snapshot.config.mode === 'ai') {
@@ -591,6 +812,49 @@ export class HudController {
     const { snapshot, isAiThinking } = state;
 
     this.pieceDot.className = 'hud-piece-dot';
+    this.statusText.classList.remove('is-feedback-error', 'is-feedback-success');
+
+    if (state.activeMode === 'puzzle') {
+      const {
+        subMode,
+        puzzles,
+        currentIndex,
+        currentRandomPuzzle,
+        randomSequenceNumber,
+        step,
+        feedback,
+      } = state.puzzle;
+      const isRandom = subMode === 'random';
+      const current = isRandom ? currentRandomPuzzle : puzzles[currentIndex];
+      const num = currentIndex + 1;
+      const total = puzzles.length;
+      const player = current?.playerToMove ?? snapshot.currentTurn;
+
+      this.thinkingDot.classList.toggle('is-visible', state.puzzle.isLocked);
+      this.pieceDot.classList.add(player === 'X' ? 'is-x' : 'is-o');
+      this.pieceDot.textContent = player;
+
+      if (feedback) {
+        this.statusText.textContent = feedback.text;
+        if (feedback.type === 'error') {
+          this.statusText.classList.add('is-feedback-error');
+        } else if (feedback.type === 'success') {
+          this.statusText.classList.add('is-feedback-success');
+        }
+      } else if (step === 'solved') {
+        this.statusText.textContent = 'Мат! Задача решена';
+        this.statusText.classList.add('is-feedback-success');
+      } else if (isRandom) {
+        const mateLabel = step === 2 ? 'Мат в 1 ход' : 'Мат в 2 хода';
+        this.statusText.textContent = `Случайная #${randomSequenceNumber} · Ход ${player} · ${mateLabel}`;
+      } else if (step === 2) {
+        this.statusText.textContent = `Задача ${num}/${total} · Ход ${player} · Мат в 1 ход`;
+      } else {
+        this.statusText.textContent = `Задача ${num}/${total} · Ход ${player} · Мат в 2 хода`;
+      }
+      return;
+    }
+
     this.thinkingDot.classList.toggle('is-visible', isAiThinking && !isHistoryView);
 
     if (isHistoryView) {
@@ -717,11 +981,164 @@ export class HudController {
     }
   }
 
+  private updatePuzzleUi(state: HudState): void {
+    const {
+      subMode,
+      puzzles,
+      currentIndex,
+      currentRandomPuzzle,
+      randomSequenceNumber,
+      randomDifficulty,
+      randomStats,
+      step,
+      solvedIds,
+      feedback,
+      isLocked,
+    } = state.puzzle;
+    const isRandom = subMode === 'random';
+    const total = puzzles.length;
+    const solvedCount = solvedIds.size;
+    const isSolved = step === 'solved';
+
+    // Tab buttons
+    this.puzzleTabTraining.textContent = `Обучение (${solvedCount}/${total})`;
+    this.puzzleTabTraining.classList.toggle('is-selected', !isRandom);
+    this.puzzleTabTraining.setAttribute('aria-selected', String(!isRandom));
+    this.puzzleTabRandom.classList.toggle('is-selected', isRandom);
+    this.puzzleTabRandom.setAttribute('aria-selected', String(isRandom));
+
+    const puzzle = isRandom ? currentRandomPuzzle : puzzles[currentIndex];
+    if (!puzzle) return;
+
+    this.puzzleTitle.textContent = puzzle.title;
+    this.puzzleSubtitle.textContent = puzzle.subtitle;
+
+    this.puzzleDifficulty.textContent = puzzle.difficulty;
+    this.puzzleDifficulty.className = 'hud-puzzle-diff';
+    if (puzzle.difficulty === 'Лёгкая') {
+      this.puzzleDifficulty.classList.add('is-easy');
+    } else if (puzzle.difficulty === 'Средняя') {
+      this.puzzleDifficulty.classList.add('is-medium');
+    } else {
+      this.puzzleDifficulty.classList.add('is-hard');
+    }
+
+    if (feedback) {
+      this.puzzleFeedbackBanner.textContent = feedback.text;
+      this.puzzleFeedbackBanner.className = `hud-puzzle-feedback is-visible is-${feedback.type}`;
+    } else if (isSolved) {
+      this.puzzleFeedbackBanner.textContent = 'Мат! Задача решена';
+      this.puzzleFeedbackBanner.className = 'hud-puzzle-feedback is-visible is-success';
+    } else {
+      this.puzzleFeedbackBanner.textContent = '';
+      this.puzzleFeedbackBanner.className = 'hud-puzzle-feedback';
+    }
+
+    this.btnPuzzleReset.disabled = isLocked;
+    this.btnPuzzleHint.disabled = isLocked || isSolved;
+
+    if (isRandom) {
+      this.panelMeta.textContent = `Случайные · Решено ${randomStats.solved}`;
+      this.puzzleSolvedCounter.textContent = `Случайная #${randomSequenceNumber}`;
+      this.mobilePuzzlesLabel.textContent = 'Задачи';
+
+      this.randomStatsSolved.textContent = String(randomStats.solved);
+      this.randomStatsStreak.textContent = String(randomStats.streak);
+      for (const btn of this.randomDiffButtons) {
+        btn.classList.toggle('is-selected', btn.dataset.randomDiff === randomDifficulty);
+      }
+
+      this.btnPuzzleNext.disabled = isLocked;
+      this.btnPuzzleNext.classList.toggle('is-primary', isSolved);
+      this.btnPuzzleNext.classList.toggle('is-solved-cta', isSolved);
+      this.puzzleNextLabelDesktop.textContent = isSolved ? 'Следующая случайная →' : 'Новая →';
+      this.puzzleNextLabelMobile.textContent = isSolved ? 'След. →' : 'Новая →';
+      return;
+    }
+
+    const num = currentIndex + 1;
+    const allTrainingSolved = total > 0 && solvedCount >= total;
+    const shouldOfferRandom = isSolved && (currentIndex >= total - 1 || allTrainingSolved);
+
+    this.panelMeta.textContent = `Обучение · Мат в 2 хода (${solvedCount}/${total})`;
+    this.puzzleSolvedCounter.textContent = `Решено ${solvedCount} / ${total}`;
+    this.puzzleSwitcherLabel.textContent = `Задача ${num} / ${total}`;
+    this.mobilePuzzlesLabel.textContent = `Задачи (${num}/${total})`;
+
+    this.btnPuzzlePrev.disabled = currentIndex <= 0;
+    this.btnPuzzleNextNav.disabled = currentIndex >= total - 1;
+
+    this.btnPuzzleNext.disabled = total <= 1 && !shouldOfferRandom;
+    this.btnPuzzleNext.classList.toggle('is-primary', isSolved);
+    this.btnPuzzleNext.classList.toggle('is-solved-cta', isSolved);
+    if (shouldOfferRandom) {
+      this.puzzleNextLabelDesktop.textContent = 'Случайные задачи →';
+      this.puzzleNextLabelMobile.textContent = 'Случайные →';
+    } else {
+      this.puzzleNextLabelDesktop.textContent = 'Следующая →';
+      this.puzzleNextLabelMobile.textContent = 'След. →';
+    }
+
+    const listSig = `${currentIndex}:${Array.from(solvedIds).sort().join(',')}:${total}`;
+    if (listSig !== this.lastPuzzleListSignature) {
+      this.lastPuzzleListSignature = listSig;
+      this.renderPuzzleList(puzzles, currentIndex, solvedIds);
+    }
+  }
+
+  private renderPuzzleList(
+    puzzles: readonly PuzzleDef[],
+    currentIndex: number,
+    solvedIds: ReadonlySet<string>,
+  ): void {
+    const frag = document.createDocumentFragment();
+    puzzles.forEach((p, idx) => {
+      const isCurrent = idx === currentIndex;
+      const isSolved = solvedIds.has(p.id);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-puzzle-item';
+      if (isCurrent) btn.classList.add('is-current');
+      if (isSolved) btn.classList.add('is-solved');
+      btn.dataset.puzzleIndex = String(idx);
+      btn.setAttribute('role', 'listitem');
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'hud-puzzle-item-num';
+      numSpan.textContent = String(idx + 1);
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'hud-puzzle-item-title';
+      nameSpan.textContent = p.title;
+
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'hud-puzzle-item-check';
+      statusSpan.textContent = isSolved ? '✓' : '';
+      statusSpan.setAttribute('aria-label', isSolved ? 'Решена' : 'Не решена');
+
+      btn.appendChild(numSpan);
+      btn.appendChild(nameSpan);
+      btn.appendChild(statusSpan);
+      frag.appendChild(btn);
+    });
+
+    this.puzzleList.innerHTML = '';
+    this.puzzleList.appendChild(frag);
+
+    const activeEl = this.puzzleList.querySelector<HTMLElement>('.hud-puzzle-item.is-current');
+    if (activeEl) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   private applyCollapseState(): void {
     this.sidePanel.classList.toggle('is-collapsed', this.panelCollapsed);
     this.btnCollapse.textContent = this.panelCollapsed ? '▴' : '▾';
     this.btnMobileHistory.setAttribute('aria-expanded', String(!this.panelCollapsed));
     this.btnMobileHistory.classList.toggle('is-active', !this.panelCollapsed);
+    this.btnMobilePuzzles.setAttribute('aria-expanded', String(!this.panelCollapsed));
+    this.btnMobilePuzzles.classList.toggle('is-active', !this.panelCollapsed);
   }
 
   private notifyUi(): void {
@@ -783,6 +1200,12 @@ export class HudController {
       this.callbacks.onToggleMute();
     });
 
+    this.btnSettingsPuzzles.addEventListener('click', () => {
+      this.notifyUi();
+      this.closeSettings();
+      this.callbacks.onEnterPuzzles();
+    });
+
     this.btnClean.addEventListener('click', () => {
       this.notifyUi();
       this.closeSettings();
@@ -804,6 +1227,77 @@ export class HudController {
       this.notifyUi();
       this.panelCollapsed = !this.panelCollapsed;
       this.applyCollapseState();
+    });
+
+    this.btnMobilePuzzles.addEventListener('click', () => {
+      this.notifyUi();
+      this.panelCollapsed = !this.panelCollapsed;
+      this.applyCollapseState();
+    });
+
+    this.puzzleTabTraining.addEventListener('click', () => {
+      if (this.lastState?.puzzle.subMode === 'training') return;
+      this.notifyUi();
+      this.callbacks.onSetPuzzleSubMode('training');
+    });
+
+    this.puzzleTabRandom.addEventListener('click', () => {
+      if (this.lastState?.puzzle.subMode === 'random') return;
+      this.notifyUi();
+      this.callbacks.onSetPuzzleSubMode('random');
+    });
+
+    for (const btn of this.randomDiffButtons) {
+      btn.addEventListener('click', () => {
+        const diff = btn.dataset.randomDiff as RandomDifficultyFilter;
+        if (!diff) return;
+        this.notifyUi();
+        this.callbacks.onSetRandomDifficulty(diff);
+      });
+    }
+
+    this.btnPuzzlePrev.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onPrevPuzzle();
+    });
+
+    this.btnPuzzleNextNav.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onNextPuzzle();
+    });
+
+    this.btnPuzzleNext.addEventListener('click', () => {
+      this.notifyUi();
+      if (this.lastState?.puzzle.subMode === 'random') {
+        this.callbacks.onNewRandomPuzzle();
+      } else {
+        this.callbacks.onNextPuzzle();
+      }
+    });
+
+    this.btnPuzzleReset.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onResetPuzzle();
+    });
+
+    this.btnPuzzleHint.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onHint();
+    });
+
+    this.btnPuzzleExit.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onExitPuzzles();
+    });
+
+    this.puzzleList.addEventListener('click', (ev) => {
+      const target = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-puzzle-index]');
+      if (!target) return;
+      const idx = Number(target.dataset.puzzleIndex);
+      if (Number.isFinite(idx)) {
+        this.notifyUi();
+        this.callbacks.onSelectPuzzle(idx);
+      }
     });
 
     this.btnReturnLive.addEventListener('click', () => {
@@ -876,6 +1370,11 @@ export class HudController {
     this.btnWelcomePlay.addEventListener('click', () => {
       this.notifyUi();
       this.callbacks.onWelcomePlay(this.welcomeMode);
+    });
+
+    this.btnWelcomePuzzles.addEventListener('click', () => {
+      this.notifyUi();
+      this.callbacks.onWelcomePuzzles();
     });
 
     this.btnWelcomeConfig.addEventListener('click', () => {
