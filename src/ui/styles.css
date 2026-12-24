@@ -38,6 +38,14 @@
   -webkit-user-select: none;
 }
 
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/unbounded-latin.woff2') format('woff2');
+}
+
 .hud-root {
   position: fixed;
   inset: 0;
@@ -1319,6 +1327,40 @@
 .hud-welcome-mode {
   width: 100%;
   background: rgba(38, 39, 43, 0.055);
+}
+
+.hud-welcome-brand {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(29, 28, 26, 0.08);
+  display: flex;
+  justify-content: center;
+}
+
+.hud-brand-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.hud-brand-link {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: 'Unbounded', var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(29, 28, 26, 0.52);
+  text-decoration: none;
+  transition: color 0.18s ease, opacity 0.18s ease;
+}
+
+.hud-brand-link:hover {
+  color: rgba(29, 28, 26, 0.92);
+}
+
+.hud-brand-dot {
+  color: #b89352;
 }
 
 .hud-welcome-actions {

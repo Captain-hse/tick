@@ -4,7 +4,6 @@ import {
   WIN_LENGTH,
   checkWinner,
   createEmptyBoard,
-  detectThreats,
 } from './rules';
 
 export type PuzzleDifficulty = 'Лёгкая' | 'Средняя' | 'Сложная';
@@ -94,199 +93,286 @@ function findImmediateWinningCells(
 
 export const PUZZLES: readonly PuzzleDef[] = [
   {
-    id: 'open4-row',
-    title: 'Открытая четвёрка',
-    subtitle: 'Постройте открытую четвёрку по горизонтали — соперник не успеет закрыть оба края.',
+    id: 'split-open4-x',
+    title: 'Скрытый разрыв',
+    subtitle: 'Ход X · Плотная позиция. Найдите единственный форсированный мат в 2 хода.',
     difficulty: 'Лёгкая',
     playerToMove: 'X',
     initialStones: [
-      { coord: { row: 3, col: 2 }, player: 'X' },
+      { coord: { row: 1, col: 5 }, player: 'O' },
+      { coord: { row: 2, col: 0 }, player: 'X' },
+      { coord: { row: 2, col: 1 }, player: 'O' },
+      { coord: { row: 3, col: 1 }, player: 'X' },
+      { coord: { row: 3, col: 6 }, player: 'X' },
+      { coord: { row: 4, col: 1 }, player: 'X' },
+      { coord: { row: 4, col: 2 }, player: 'X' },
+      { coord: { row: 4, col: 4 }, player: 'X' },
+      { coord: { row: 4, col: 7 }, player: 'X' },
+      { coord: { row: 5, col: 0 }, player: 'X' },
+      { coord: { row: 5, col: 1 }, player: 'O' },
+      { coord: { row: 5, col: 4 }, player: 'O' },
+      { coord: { row: 5, col: 5 }, player: 'O' },
+      { coord: { row: 7, col: 0 }, player: 'X' },
+      { coord: { row: 7, col: 1 }, player: 'O' },
+      { coord: { row: 7, col: 2 }, player: 'O' },
+    ],
+    solutionFirstMoves: [{ row: 4, col: 3 }],
+  },
+  {
+    id: 'split-diag-o',
+    title: 'Диагональный мираж',
+    subtitle: 'Ход O · Несколько четвёрок ведут в тупик. Найдите единственную решающую.',
+    difficulty: 'Лёгкая',
+    playerToMove: 'O',
+    initialStones: [
+      { coord: { row: 0, col: 0 }, player: 'O' },
+      { coord: { row: 0, col: 2 }, player: 'O' },
+      { coord: { row: 0, col: 3 }, player: 'X' },
+      { coord: { row: 1, col: 6 }, player: 'O' },
+      { coord: { row: 2, col: 2 }, player: 'O' },
+      { coord: { row: 2, col: 3 }, player: 'O' },
+      { coord: { row: 2, col: 4 }, player: 'X' },
+      { coord: { row: 3, col: 4 }, player: 'O' },
+      { coord: { row: 3, col: 6 }, player: 'O' },
+      { coord: { row: 3, col: 7 }, player: 'X' },
+      { coord: { row: 4, col: 4 }, player: 'X' },
+      { coord: { row: 4, col: 7 }, player: 'O' },
+      { coord: { row: 5, col: 1 }, player: 'X' },
+      { coord: { row: 5, col: 2 }, player: 'O' },
+      { coord: { row: 5, col: 5 }, player: 'O' },
+      { coord: { row: 5, col: 6 }, player: 'O' },
+      { coord: { row: 6, col: 3 }, player: 'X' },
+      { coord: { row: 7, col: 5 }, player: 'O' },
+    ],
+    solutionFirstMoves: [{ row: 4, col: 5 }],
+  },
+  {
+    id: 'camo-cross-x',
+    title: 'Замаскированный крест',
+    subtitle: 'Ход X · Среди ложных атак скрыта одна двойная угроза.',
+    difficulty: 'Лёгкая',
+    playerToMove: 'X',
+    initialStones: [
+      { coord: { row: 0, col: 1 }, player: 'X' },
+      { coord: { row: 0, col: 2 }, player: 'X' },
+      { coord: { row: 0, col: 4 }, player: 'O' },
+      { coord: { row: 0, col: 6 }, player: 'O' },
+      { coord: { row: 1, col: 1 }, player: 'X' },
+      { coord: { row: 1, col: 2 }, player: 'O' },
+      { coord: { row: 1, col: 3 }, player: 'X' },
+      { coord: { row: 1, col: 4 }, player: 'X' },
+      { coord: { row: 1, col: 5 }, player: 'X' },
+      { coord: { row: 2, col: 1 }, player: 'X' },
+      { coord: { row: 2, col: 3 }, player: 'X' },
+      { coord: { row: 2, col: 6 }, player: 'X' },
+      { coord: { row: 3, col: 0 }, player: 'X' },
+      { coord: { row: 3, col: 3 }, player: 'O' },
+      { coord: { row: 3, col: 6 }, player: 'X' },
+      { coord: { row: 4, col: 6 }, player: 'X' },
+      { coord: { row: 6, col: 5 }, player: 'O' },
+      { coord: { row: 6, col: 6 }, player: 'O' },
+      { coord: { row: 7, col: 3 }, player: 'X' },
+    ],
+    solutionFirstMoves: [{ row: 1, col: 6 }],
+  },
+  {
+    id: 'split-fork-x',
+    title: 'Двойной разрыв',
+    subtitle: 'Ход X · Обе угрозы разорваны и перекрыты шумом миттельшпиля.',
+    difficulty: 'Средняя',
+    playerToMove: 'X',
+    initialStones: [
+      { coord: { row: 0, col: 2 }, player: 'O' },
+      { coord: { row: 0, col: 4 }, player: 'O' },
+      { coord: { row: 1, col: 3 }, player: 'X' },
+      { coord: { row: 3, col: 0 }, player: 'O' },
+      { coord: { row: 3, col: 1 }, player: 'X' },
       { coord: { row: 3, col: 3 }, player: 'X' },
       { coord: { row: 3, col: 4 }, player: 'X' },
-      { coord: { row: 5, col: 2 }, player: 'X' },
-      { coord: { row: 3, col: 0 }, player: 'O' },
-      { coord: { row: 2, col: 3 }, player: 'O' },
-      { coord: { row: 2, col: 4 }, player: 'O' },
-      { coord: { row: 4, col: 5 }, player: 'O' },
+      { coord: { row: 3, col: 6 }, player: 'O' },
+      { coord: { row: 4, col: 1 }, player: 'X' },
+      { coord: { row: 4, col: 6 }, player: 'X' },
+      { coord: { row: 5, col: 0 }, player: 'X' },
+      { coord: { row: 5, col: 1 }, player: 'O' },
+      { coord: { row: 5, col: 4 }, player: 'O' },
+      { coord: { row: 5, col: 7 }, player: 'X' },
+      { coord: { row: 6, col: 0 }, player: 'X' },
+      { coord: { row: 6, col: 3 }, player: 'O' },
+      { coord: { row: 6, col: 5 }, player: 'X' },
+      { coord: { row: 6, col: 6 }, player: 'X' },
+      { coord: { row: 7, col: 3 }, player: 'O' },
+      { coord: { row: 7, col: 4 }, player: 'X' },
+      { coord: { row: 7, col: 6 }, player: 'X' },
+      { coord: { row: 7, col: 7 }, player: 'X' },
     ],
     solutionFirstMoves: [{ row: 3, col: 5 }],
   },
   {
-    id: 'open4-diag',
-    title: 'Диагональный прорыв',
-    subtitle: 'Создайте открытую четвёрку по главной диагонали за O.',
-    difficulty: 'Лёгкая',
-    playerToMove: 'O',
-    initialStones: [
-      { coord: { row: 2, col: 2 }, player: 'O' },
-      { coord: { row: 3, col: 3 }, player: 'O' },
-      { coord: { row: 4, col: 4 }, player: 'O' },
-      { coord: { row: 1, col: 5 }, player: 'O' },
-      { coord: { row: 0, col: 0 }, player: 'X' },
-      { coord: { row: 2, col: 5 }, player: 'X' },
-      { coord: { row: 3, col: 5 }, player: 'X' },
-      { coord: { row: 5, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 1 }, player: 'X' },
-    ],
-    solutionFirstMoves: [{ row: 5, col: 5 }],
-  },
-  {
-    id: 'cross-fork-easy',
-    title: 'Крестовая вилка',
-    subtitle: 'Поставьте камень на пересечение двух линий — двойная угроза 4+4.',
-    difficulty: 'Лёгкая',
-    playerToMove: 'X',
-    initialStones: [
-      { coord: { row: 4, col: 1 }, player: 'X' },
-      { coord: { row: 4, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 3 }, player: 'X' },
-      { coord: { row: 1, col: 4 }, player: 'X' },
-      { coord: { row: 2, col: 4 }, player: 'X' },
-      { coord: { row: 3, col: 4 }, player: 'X' },
-      { coord: { row: 4, col: 0 }, player: 'O' },
-      { coord: { row: 0, col: 4 }, player: 'O' },
-      { coord: { row: 2, col: 2 }, player: 'O' },
-      { coord: { row: 5, col: 6 }, player: 'O' },
-      { coord: { row: 6, col: 2 }, player: 'O' },
-      { coord: { row: 1, col: 6 }, player: 'O' },
-    ],
-    solutionFirstMoves: [{ row: 4, col: 4 }],
-  },
-  {
-    id: 'split-four-fork',
-    title: 'Разорванная вилка',
-    subtitle: 'Соедините две разорванные четвёрки одним ходом, чтобы получить две точки мата.',
-    difficulty: 'Средняя',
-    playerToMove: 'X',
-    initialStones: [
-      { coord: { row: 3, col: 1 }, player: 'X' },
-      { coord: { row: 3, col: 2 }, player: 'X' },
-      { coord: { row: 3, col: 5 }, player: 'X' },
-      { coord: { row: 1, col: 1 }, player: 'X' },
-      { coord: { row: 4, col: 4 }, player: 'X' },
-      { coord: { row: 5, col: 5 }, player: 'X' },
-      { coord: { row: 3, col: 0 }, player: 'O' },
-      { coord: { row: 3, col: 6 }, player: 'O' },
-      { coord: { row: 0, col: 0 }, player: 'O' },
-      { coord: { row: 6, col: 6 }, player: 'O' },
-      { coord: { row: 2, col: 5 }, player: 'O' },
-      { coord: { row: 5, col: 2 }, player: 'O' },
-    ],
-    solutionFirstMoves: [{ row: 3, col: 3 }],
-  },
-  {
     id: 'diag-cross-o',
     title: 'Косой перекрёсток',
-    subtitle: 'Двойная диагональная вилка за O на пересечении главной и побочной диагоналей.',
+    subtitle: 'Ход O · Пересечение двух скрытых диагоналей в плотной борьбе.',
     difficulty: 'Средняя',
     playerToMove: 'O',
     initialStones: [
-      { coord: { row: 1, col: 2 }, player: 'O' },
+      { coord: { row: 0, col: 1 }, player: 'O' },
+      { coord: { row: 0, col: 2 }, player: 'X' },
+      { coord: { row: 0, col: 3 }, player: 'X' },
+      { coord: { row: 1, col: 2 }, player: 'X' },
+      { coord: { row: 1, col: 7 }, player: 'O' },
+      { coord: { row: 2, col: 0 }, player: 'X' },
       { coord: { row: 2, col: 3 }, player: 'O' },
-      { coord: { row: 5, col: 6 }, player: 'O' },
-      { coord: { row: 1, col: 6 }, player: 'O' },
       { coord: { row: 2, col: 5 }, player: 'O' },
-      { coord: { row: 4, col: 3 }, player: 'O' },
-      { coord: { row: 0, col: 7 }, player: 'X' },
-      { coord: { row: 0, col: 1 }, player: 'X' },
+      { coord: { row: 2, col: 7 }, player: 'O' },
       { coord: { row: 3, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 4 }, player: 'X' },
-      { coord: { row: 5, col: 4 }, player: 'X' },
-      { coord: { row: 6, col: 3 }, player: 'X' },
-      { coord: { row: 1, col: 4 }, player: 'X' },
+      { coord: { row: 3, col: 7 }, player: 'O' },
+      { coord: { row: 4, col: 3 }, player: 'O' },
+      { coord: { row: 5, col: 4 }, player: 'O' },
+      { coord: { row: 5, col: 6 }, player: 'O' },
+      { coord: { row: 5, col: 7 }, player: 'X' },
+      { coord: { row: 6, col: 2 }, player: 'O' },
+      { coord: { row: 6, col: 3 }, player: 'O' },
+      { coord: { row: 6, col: 4 }, player: 'X' },
+      { coord: { row: 6, col: 7 }, player: 'O' },
+      { coord: { row: 7, col: 2 }, player: 'X' },
+      { coord: { row: 7, col: 6 }, player: 'X' },
     ],
-    solutionFirstMoves: [{ row: 3, col: 4 }],
+    solutionFirstMoves: [{ row: 4, col: 5 }],
   },
   {
-    id: 'l-shape-fork',
-    title: 'Угловой удар',
-    subtitle: 'Объедините вертикальную и разорванную диагональную четвёрки в одной клетке.',
+    id: 'tactical-l-x',
+    title: 'Ложный след',
+    subtitle: 'Ход X · Очевидные четвёрки не работают — ищите тихий ключевой ход.',
     difficulty: 'Средняя',
     playerToMove: 'X',
     initialStones: [
-      { coord: { row: 2, col: 2 }, player: 'X' },
-      { coord: { row: 3, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 3 }, player: 'X' },
-      { coord: { row: 3, col: 4 }, player: 'X' },
-      { coord: { row: 1, col: 6 }, player: 'X' },
-      { coord: { row: 1, col: 2 }, player: 'O' },
-      { coord: { row: 6, col: 1 }, player: 'O' },
-      { coord: { row: 2, col: 4 }, player: 'O' },
+      { coord: { row: 0, col: 2 }, player: 'O' },
+      { coord: { row: 0, col: 5 }, player: 'O' },
+      { coord: { row: 0, col: 6 }, player: 'O' },
+      { coord: { row: 1, col: 3 }, player: 'O' },
+      { coord: { row: 1, col: 4 }, player: 'O' },
+      { coord: { row: 1, col: 5 }, player: 'X' },
+      { coord: { row: 2, col: 1 }, player: 'O' },
+      { coord: { row: 2, col: 4 }, player: 'X' },
+      { coord: { row: 3, col: 1 }, player: 'X' },
+      { coord: { row: 3, col: 3 }, player: 'X' },
+      { coord: { row: 3, col: 5 }, player: 'X' },
+      { coord: { row: 4, col: 6 }, player: 'X' },
+      { coord: { row: 5, col: 0 }, player: 'O' },
+      { coord: { row: 5, col: 2 }, player: 'O' },
+      { coord: { row: 5, col: 4 }, player: 'X' },
       { coord: { row: 5, col: 5 }, player: 'O' },
-      { coord: { row: 0, col: 7 }, player: 'O' },
-      { coord: { row: 4, col: 5 }, player: 'O' },
+      { coord: { row: 5, col: 6 }, player: 'O' },
+      { coord: { row: 6, col: 0 }, player: 'O' },
+      { coord: { row: 6, col: 1 }, player: 'X' },
+      { coord: { row: 6, col: 5 }, player: 'X' },
+      { coord: { row: 6, col: 6 }, player: 'X' },
+      { coord: { row: 6, col: 7 }, player: 'X' },
+      { coord: { row: 7, col: 1 }, player: 'X' },
+      { coord: { row: 7, col: 4 }, player: 'X' },
+    ],
+    solutionFirstMoves: [{ row: 5, col: 1 }],
+  },
+  {
+    id: 'counter-attack-x',
+    title: 'Перехват инициативы',
+    subtitle: 'Ход X · Острая позиция: защита и смертельная контратака в одном ходе.',
+    difficulty: 'Сложная',
+    playerToMove: 'X',
+    initialStones: [
+      { coord: { row: 0, col: 3 }, player: 'X' },
+      { coord: { row: 0, col: 6 }, player: 'X' },
+      { coord: { row: 1, col: 3 }, player: 'X' },
+      { coord: { row: 1, col: 6 }, player: 'O' },
+      { coord: { row: 1, col: 7 }, player: 'X' },
+      { coord: { row: 2, col: 1 }, player: 'O' },
+      { coord: { row: 2, col: 5 }, player: 'O' },
+      { coord: { row: 2, col: 7 }, player: 'O' },
+      { coord: { row: 3, col: 3 }, player: 'X' },
+      { coord: { row: 3, col: 4 }, player: 'O' },
+      { coord: { row: 4, col: 0 }, player: 'X' },
+      { coord: { row: 4, col: 2 }, player: 'O' },
+      { coord: { row: 4, col: 4 }, player: 'X' },
+      { coord: { row: 4, col: 5 }, player: 'X' },
+      { coord: { row: 4, col: 7 }, player: 'X' },
+      { coord: { row: 5, col: 1 }, player: 'X' },
+      { coord: { row: 5, col: 2 }, player: 'O' },
+      { coord: { row: 5, col: 5 }, player: 'X' },
+      { coord: { row: 5, col: 7 }, player: 'O' },
+      { coord: { row: 6, col: 3 }, player: 'O' },
+      { coord: { row: 6, col: 6 }, player: 'O' },
+      { coord: { row: 7, col: 1 }, player: 'O' },
+      { coord: { row: 7, col: 3 }, player: 'O' },
+    ],
+    solutionFirstMoves: [{ row: 4, col: 3 }],
+  },
+  {
+    id: 'master-diag-o',
+    title: 'Лабиринт диагоналей',
+    subtitle: 'Ход O · 24 камня на доске, 6 ложных четвёрок. Только один ход побеждает.',
+    difficulty: 'Сложная',
+    playerToMove: 'O',
+    initialStones: [
+      { coord: { row: 0, col: 3 }, player: 'O' },
+      { coord: { row: 0, col: 4 }, player: 'O' },
+      { coord: { row: 0, col: 7 }, player: 'X' },
+      { coord: { row: 1, col: 0 }, player: 'X' },
+      { coord: { row: 1, col: 3 }, player: 'O' },
+      { coord: { row: 1, col: 6 }, player: 'O' },
+      { coord: { row: 1, col: 7 }, player: 'X' },
+      { coord: { row: 2, col: 0 }, player: 'X' },
+      { coord: { row: 2, col: 5 }, player: 'O' },
+      { coord: { row: 2, col: 6 }, player: 'X' },
+      { coord: { row: 3, col: 0 }, player: 'O' },
+      { coord: { row: 3, col: 4 }, player: 'O' },
+      { coord: { row: 3, col: 5 }, player: 'X' },
+      { coord: { row: 3, col: 6 }, player: 'O' },
+      { coord: { row: 3, col: 7 }, player: 'X' },
+      { coord: { row: 4, col: 0 }, player: 'O' },
+      { coord: { row: 5, col: 1 }, player: 'X' },
+      { coord: { row: 5, col: 5 }, player: 'X' },
+      { coord: { row: 6, col: 1 }, player: 'X' },
+      { coord: { row: 6, col: 3 }, player: 'O' },
+      { coord: { row: 6, col: 6 }, player: 'O' },
+      { coord: { row: 7, col: 3 }, player: 'X' },
+      { coord: { row: 7, col: 4 }, player: 'O' },
+      { coord: { row: 7, col: 5 }, player: 'X' },
     ],
     solutionFirstMoves: [{ row: 5, col: 2 }],
   },
   {
-    id: 'counter-attack-x',
-    title: 'Контрудар с открытой четвёркой',
-    subtitle: 'Соперник грозит матом в 1 ход! Перекройте его четвёрку и сразу создайте открытую четвёрку.',
+    id: 'grandmaster-x',
+    title: 'Гроссмейстерский расчёт',
+    subtitle: 'Ход X · Максимальная плотность и 8 ложных угроз. Найдите единственный мат в 2.',
     difficulty: 'Сложная',
     playerToMove: 'X',
     initialStones: [
-      { coord: { row: 4, col: 2 }, player: 'X' },
-      { coord: { row: 4, col: 4 }, player: 'X' },
-      { coord: { row: 4, col: 5 }, player: 'X' },
-      { coord: { row: 1, col: 5 }, player: 'X' },
-      { coord: { row: 2, col: 2 }, player: 'X' },
-      { coord: { row: 6, col: 5 }, player: 'X' },
-      { coord: { row: 1, col: 3 }, player: 'O' },
-      { coord: { row: 2, col: 3 }, player: 'O' },
-      { coord: { row: 3, col: 3 }, player: 'O' },
-      { coord: { row: 5, col: 3 }, player: 'O' },
-      { coord: { row: 2, col: 6 }, player: 'O' },
-      { coord: { row: 6, col: 1 }, player: 'O' },
-    ],
-    solutionFirstMoves: [{ row: 4, col: 3 }],
-  },
-  {
-    id: 'counter-fork-o',
-    title: 'Двойной перехват',
-    subtitle: 'Отразите угрозу X и нанесите двойной удар 4+4 одним ходом за O.',
-    difficulty: 'Сложная',
-    playerToMove: 'O',
-    initialStones: [
-      { coord: { row: 3, col: 4 }, player: 'O' },
-      { coord: { row: 4, col: 4 }, player: 'O' },
-      { coord: { row: 5, col: 4 }, player: 'O' },
-      { coord: { row: 1, col: 5 }, player: 'O' },
-      { coord: { row: 3, col: 3 }, player: 'O' },
-      { coord: { row: 5, col: 1 }, player: 'O' },
-      { coord: { row: 2, col: 0 }, player: 'X' },
-      { coord: { row: 2, col: 1 }, player: 'X' },
-      { coord: { row: 2, col: 2 }, player: 'X' },
-      { coord: { row: 2, col: 3 }, player: 'X' },
-      { coord: { row: 6, col: 4 }, player: 'X' },
-      { coord: { row: 5, col: 6 }, player: 'X' },
-      { coord: { row: 0, col: 2 }, player: 'X' },
-    ],
-    solutionFirstMoves: [{ row: 2, col: 4 }],
-  },
-  {
-    id: 'double-split-master',
-    title: 'Двойной разрыв',
-    subtitle: 'Обе четвёрки разорваны и замаскированы. Найдите единственную ключевую клетку.',
-    difficulty: 'Сложная',
-    playerToMove: 'X',
-    initialStones: [
-      { coord: { row: 1, col: 3 }, player: 'X' },
-      { coord: { row: 2, col: 3 }, player: 'X' },
-      { coord: { row: 5, col: 3 }, player: 'X' },
-      { coord: { row: 2, col: 1 }, player: 'X' },
-      { coord: { row: 5, col: 4 }, player: 'X' },
-      { coord: { row: 6, col: 5 }, player: 'X' },
-      { coord: { row: 2, col: 5 }, player: 'X' },
+      { coord: { row: 0, col: 0 }, player: 'O' },
       { coord: { row: 0, col: 3 }, player: 'O' },
-      { coord: { row: 6, col: 3 }, player: 'O' },
+      { coord: { row: 0, col: 4 }, player: 'X' },
+      { coord: { row: 0, col: 5 }, player: 'O' },
+      { coord: { row: 0, col: 6 }, player: 'O' },
       { coord: { row: 1, col: 0 }, player: 'O' },
+      { coord: { row: 1, col: 1 }, player: 'O' },
+      { coord: { row: 1, col: 4 }, player: 'X' },
+      { coord: { row: 1, col: 7 }, player: 'X' },
+      { coord: { row: 2, col: 2 }, player: 'X' },
+      { coord: { row: 2, col: 3 }, player: 'X' },
+      { coord: { row: 2, col: 6 }, player: 'X' },
+      { coord: { row: 4, col: 0 }, player: 'O' },
+      { coord: { row: 4, col: 1 }, player: 'X' },
+      { coord: { row: 4, col: 2 }, player: 'X' },
+      { coord: { row: 4, col: 5 }, player: 'X' },
+      { coord: { row: 4, col: 6 }, player: 'O' },
+      { coord: { row: 5, col: 3 }, player: 'X' },
+      { coord: { row: 5, col: 5 }, player: 'X' },
+      { coord: { row: 5, col: 7 }, player: 'X' },
+      { coord: { row: 6, col: 1 }, player: 'X' },
+      { coord: { row: 6, col: 2 }, player: 'O' },
+      { coord: { row: 7, col: 1 }, player: 'O' },
+      { coord: { row: 7, col: 5 }, player: 'O' },
       { coord: { row: 7, col: 6 }, player: 'O' },
-      { coord: { row: 3, col: 4 }, player: 'O' },
-      { coord: { row: 4, col: 5 }, player: 'O' },
-      { coord: { row: 5, col: 2 }, player: 'O' },
     ],
-    solutionFirstMoves: [{ row: 4, col: 3 }],
+    solutionFirstMoves: [{ row: 4, col: 4 }],
   },
 ];
 
@@ -307,7 +393,7 @@ export function buildPuzzleSnapshot(puzzle: PuzzleDef): GameSnapshot {
     winner: null,
     winningLine: null,
     lastMove: null,
-    threats: detectThreats(board),
+    threats: [],
     canSwap: false,
     swapped: false,
     config: {
@@ -462,8 +548,8 @@ function buildEasyCandidate(player: Player): CandidateBoard | null {
   if (windows.length === 0) return null;
 
   const { r0, c0 } = pickRandom(windows);
-  // k in 1..4: 1 or 4 = contiguous 3-in-a-row, 2 or 3 = split 3-in-a-row
-  const focalIdx = randInt(1, 4);
+  // Only 2 or 3: always gapped split 3-in-a-row (X _ X X or X X _ X), never trivial contiguous
+  const focalIdx = randInt(2, 3);
 
   for (let i = 0; i < 6; i++) {
     const r = r0 + i * dr;
@@ -481,13 +567,13 @@ function buildEasyCandidate(player: Player): CandidateBoard | null {
     { row: r0 + 6 * dr, col: c0 + 6 * dc },
   ].filter((pt) => isInBounds(pt.row, pt.col));
   for (const pt of outerCandidates) {
-    if (Math.random() < 0.65) {
+    if (Math.random() < 0.7) {
       board[pt.row][pt.col] = opponent;
     }
   }
 
-  addMiddlegameStones(board, reservedEmpty, player, 3, 5, false);
-  return { board, title: 'Случайная · Открытая четвёрка' };
+  addMiddlegameStones(board, reservedEmpty, player, 8, 12, false);
+  return { board, title: 'Случайная · Скрытый разрыв' };
 }
 
 interface LineWindowChoice {
@@ -547,7 +633,7 @@ function buildForkCandidate(
   let axisIdx2 = randInt(0, AXES.length - 2);
   if (axisIdx2 >= axisIdx1) axisIdx2++;
 
-  const w1 = pickLineWindowThroughFocal(focal, AXES[axisIdx1], requireSplitBoth);
+  const w1 = pickLineWindowThroughFocal(focal, AXES[axisIdx1], true);
   const w2 = pickLineWindowThroughFocal(focal, AXES[axisIdx2], requireSplitBoth);
   if (!w1 || !w2) return null;
 
@@ -583,14 +669,14 @@ function buildForkCandidate(
     board,
     reservedEmpty,
     player,
-    requireSplitBoth ? 4 : 3,
-    requireSplitBoth ? 7 : 6,
+    requireSplitBoth ? 13 : 9,
+    requireSplitBoth ? 18 : 13,
     false,
   );
   return {
     board,
     title: requireSplitBoth
-      ? 'Случайная · Разрывная вилка'
+      ? 'Случайная · Двойной разрыв'
       : 'Случайная · Вилка 4×4',
   };
 }
@@ -718,13 +804,14 @@ function buildCounterAttackCandidate(player: Player): CandidateBoard | null {
     return null;
   }
 
-  addMiddlegameStones(board, reservedEmpty, player, 4, 7, true);
+  addMiddlegameStones(board, reservedEmpty, player, 10, 14, true);
   return { board, title: 'Случайная · Контрудар' };
 }
 
 function validateGeneratedBoard(
   board: CellValue[][],
   playerToMove: Player,
+  minFalseFours = 0,
 ): Coord[] | null {
   if (checkWinner(board).winner !== null) {
     return null;
@@ -735,6 +822,7 @@ function validateGeneratedBoard(
 
   const opponent = flipPlayer(playerToMove);
   const validSolutions: Coord[] = [];
+  let falseFours = 0;
 
   for (let r = 0; r < BOARD_SIZE; r++) {
     for (let c = 0; c < BOARD_SIZE; c++) {
@@ -768,17 +856,19 @@ function validateGeneratedBoard(
         }
 
         validSolutions.push({ row: r, col: c });
-        if (validSolutions.length > 2) {
+        if (validSolutions.length > 1) {
           board[r][c] = null;
           return null;
         }
+      } else if (evalResult.winningReplies.length >= 1) {
+        falseFours++;
       }
 
       board[r][c] = null;
     }
   }
 
-  if (validSolutions.length < 1 || validSolutions.length > 2) {
+  if (validSolutions.length !== 1 || falseFours < minFalseFours) {
     return null;
   }
 
@@ -842,7 +932,10 @@ export function generateRandomPuzzle(options?: RandomPuzzleOptions): PuzzleDef {
   const player: Player = options?.player ?? (Math.random() < 0.5 ? 'X' : 'O');
   const sequenceNumber = options?.sequenceNumber ?? 1;
 
-  const MAX_ATTEMPTS = 120;
+  const minFalseFours =
+    difficulty === 'Лёгкая' ? 1 : difficulty === 'Средняя' ? 2 : 3;
+
+  const MAX_ATTEMPTS = 140;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let candidate: CandidateBoard | null = null;
     if (difficulty === 'Лёгкая') {
@@ -851,13 +944,17 @@ export function generateRandomPuzzle(options?: RandomPuzzleOptions): PuzzleDef {
       candidate = buildForkCandidate(player, false);
     } else {
       candidate =
-        Math.random() < 0.5
-          ? buildCounterAttackCandidate(player)
-          : buildForkCandidate(player, true);
+        Math.random() < 0.72
+          ? buildForkCandidate(player, true)
+          : buildCounterAttackCandidate(player);
     }
 
     if (!candidate) continue;
-    const validSolutions = validateGeneratedBoard(candidate.board, player);
+    const validSolutions = validateGeneratedBoard(
+      candidate.board,
+      player,
+      minFalseFours,
+    );
     if (!validSolutions) continue;
 
     return {

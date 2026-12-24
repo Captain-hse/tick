@@ -330,6 +330,14 @@ export class HudController {
           <span class="hud-settings-label">Режим просмотра</span>
           <button type="button" class="hud-btn hud-settings-clean-btn" data-ref="btnClean">Чистый вид</button>
         </div>
+
+        <div class="hud-settings-divider"></div>
+
+        <div class="hud-brand-footer">
+          <a class="hud-brand-link" href="https://apriamov.tech/" target="_blank" rel="noopener noreferrer" aria-label="Apriamov.Tech">
+            APRIAMOV<span class="hud-brand-dot">.TECH</span>
+          </a>
+        </div>
       </div>
 
       <button type="button" class="hud-clean-restore hud-glass" data-ref="btnCleanRestore">
@@ -489,6 +497,11 @@ export class HudController {
               <span class="hud-welcome-puzzles-badge" data-ref="welcomePuzzlesBadge">0/8</span>
             </button>
             <button type="button" class="hud-welcome-config" data-ref="btnWelcomeConfig">Настроить партию</button>
+          </div>
+          <div class="hud-welcome-brand">
+            <a class="hud-brand-link" href="https://apriamov.tech/" target="_blank" rel="noopener noreferrer" aria-label="Apriamov.Tech">
+              APRIAMOV<span class="hud-brand-dot">.TECH</span>
+            </a>
           </div>
         </div>
       </section>
